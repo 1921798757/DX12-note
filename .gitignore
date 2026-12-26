@@ -1,0 +1,11 @@
+# Visual Studio 缓存与用户设置
+.vs/
+*.vcxproj.user
+
+# 编译输出
+build/
+x64/
+*.obj
+*.pdb
+*.ilk
+*.exe
