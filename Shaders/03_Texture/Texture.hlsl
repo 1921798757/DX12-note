@@ -53,6 +53,7 @@ PSInput VSMain(VSInput input)
 
 float4 PSMain(PSInput input) : SV_TARGET
 {
-    float4 texel = g_texture.Sample(g_sampler, input.uv);
+    // g_tintColor.w 存放 UV 平铺倍数（按 T 键在 1x / 3x 之间切换）
+    float4 texel = g_texture.Sample(g_sampler, input.uv * g_tintColor.w);
     return float4(texel.rgb * g_tintColor.rgb, texel.a);
 }

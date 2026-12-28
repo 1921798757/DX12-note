@@ -2,10 +2,18 @@
 #include <Core/DXContext.h>
 #include <Core/DXHelper.h>
 
+#include <windowsx.h>
+#include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 bool DXWindow::Init(UINT width, UINT height, const std::wstring& title)
 {
+    // 开启高分屏 DPI 感知（Per-Monitor Aware V2），避免在 125%/150% 缩放的笔记本屏幕上渲染发虚
+#ifdef DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+#endif
+
     m_width = width;
     m_height = height;
     m_pendingWidth = width;
@@ -63,6 +71,18 @@ bool DXWindow::Init(UINT width, UINT height, const std::wstring& title)
         return false;
     }
 
+    // 读取窗口创建后的真实客户区像素尺寸（防止高分屏/小屏幕系统自动钳制窗口大小导致与 SwapChain 不一致）
+    RECT actualClient{};
+    if (GetClientRect(m_window, &actualClient))
+    {
+        const UINT clientW = static_cast<UINT>(std::max<LONG>(1, actualClient.right - actualClient.left));
+        const UINT clientH = static_cast<UINT>(std::max<LONG>(1, actualClient.bottom - actualClient.top));
+        m_width = clientW;
+        m_height = clientH;
+        m_pendingWidth = clientW;
+        m_pendingHeight = clientH;
+    }
+
     // 3. 检测硬件是否支持可变刷新率撕裂（Allow Tearing）
     //    只有确认支持时才给 SwapChain 设置 DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING，避免部分环境报错
     ComPtr<IDXGIFactory5> factory5;
@@ -115,6 +135,7 @@ bool DXWindow::Init(UINT width, UINT height, const std::wstring& title)
     rtvHeapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
     rtvHeapDesc.NodeMask = 0;
     DX_CHECK_RET(DXContext::Get().GetDevice()->CreateDescriptorHeap(&rtvHeapDesc, IID_PPV_ARGS(&m_rtvHeap)));
+    DXHelper::SetDebugName(m_rtvHeap.Get(), L"DXWindow_RTVHeap");
 
     // 计算两个 RTV 句柄在堆内的内存位置
     const D3D12_CPU_DESCRIPTOR_HANDLE heapStart = m_rtvHeap->GetCPUDescriptorHandleForHeapStart();
@@ -297,12 +318,43 @@ bool DXWindow::ConsumeSpacePressed()
     return pressed;
 }
 
+bool DXWindow::IsKeyDown(int vk) const
+{
+    if (vk < 0 || vk >= 256)
+    {
+        return false;
+    }
+    return m_keysDown[vk];
+}
+
+bool DXWindow::ConsumeKeyPress(int vk)
+{
+    if (vk < 0 || vk >= 256)
+    {
+        return false;
+    }
+    const bool pressed = m_keysPressedOnce[vk];
+    m_keysPressedOnce[vk] = false;
+    return pressed;
+}
+
+void DXWindow::ConsumeMouseDelta(float& outDx, float& outDy)
+{
+    outDx = m_mouseDeltaX;
+    outDy = m_mouseDeltaY;
+    m_mouseDeltaX = 0.0f;
+    m_mouseDeltaY = 0.0f;
+}
+
 bool DXWindow::CreateBackBufferRTVs()
 {
     auto* device = DXContext::Get().GetDevice();
     for (UINT i = 0; i < FrameCount; ++i)
     {
         DX_CHECK_RET(m_swapChain->GetBuffer(i, IID_PPV_ARGS(&m_buffers[i])));
+        wchar_t nameBuf[64]{};
+        swprintf_s(nameBuf, L"DXWindow_BackBuffer_%u", i);
+        DXHelper::SetDebugName(m_buffers[i].Get(), nameBuf);
         // 第三个参数 pDesc 传 nullptr，表示直接使用 BackBuffer 自身格式（R8G8B8A8_UNORM）
         device->CreateRenderTargetView(m_buffers[i].Get(), nullptr, m_rtvHandles[i]);
     }
@@ -323,14 +375,22 @@ LRESULT CALLBACK DXWindow::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
     switch (msg)
     {
     case WM_KEYDOWN:
+        if (wParam < 256)
+        {
+            self.m_keysDown[wParam] = true;
+        }
         // 忽略长按重复触发（bit 30 表示按键此前已处于按下状态）
         if ((lParam & (1 << 30)) == 0)
         {
-            if (wParam >= '1' && wParam <= '4')
+            if (wParam < 256)
+            {
+                self.m_keysPressedOnce[wParam] = true;
+            }
+            if (wParam >= '1' && wParam <= '8')
             {
                 self.m_requestedLesson = static_cast<int>(wParam - '0');
             }
-            else if (wParam >= VK_NUMPAD1 && wParam <= VK_NUMPAD4)
+            else if (wParam >= VK_NUMPAD1 && wParam <= VK_NUMPAD8)
             {
                 self.m_requestedLesson = static_cast<int>(wParam - VK_NUMPAD0);
             }
@@ -350,6 +410,48 @@ LRESULT CALLBACK DXWindow::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             {
                 self.m_shouldClose = true;
             }
+        }
+        return 0;
+
+    case WM_KEYUP:
+        if (wParam < 256)
+        {
+            self.m_keysDown[wParam] = false;
+        }
+        return 0;
+
+    case WM_KILLFOCUS:
+        // 窗口失焦时清空按键状态，防止 Alt+Tab 切回来后角色/相机一直卡在移动状态
+        std::memset(self.m_keysDown, 0, sizeof(self.m_keysDown));
+        std::memset(self.m_keysPressedOnce, 0, sizeof(self.m_keysPressedOnce));
+        if (self.m_rightMouseDown)
+        {
+            self.m_rightMouseDown = false;
+            ReleaseCapture();
+        }
+        return 0;
+
+    case WM_RBUTTONDOWN:
+        self.m_rightMouseDown = true;
+        self.m_lastMouseX = GET_X_LPARAM(lParam);
+        self.m_lastMouseY = GET_Y_LPARAM(lParam);
+        SetCapture(hwnd);
+        return 0;
+
+    case WM_RBUTTONUP:
+        self.m_rightMouseDown = false;
+        ReleaseCapture();
+        return 0;
+
+    case WM_MOUSEMOVE:
+        if (self.m_rightMouseDown)
+        {
+            const int curX = GET_X_LPARAM(lParam);
+            const int curY = GET_Y_LPARAM(lParam);
+            self.m_mouseDeltaX += static_cast<float>(curX - self.m_lastMouseX);
+            self.m_mouseDeltaY += static_cast<float>(curY - self.m_lastMouseY);
+            self.m_lastMouseX = curX;
+            self.m_lastMouseY = curY;
         }
         return 0;
 

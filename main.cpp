@@ -39,7 +39,7 @@ namespace
         case 2:  return std::make_unique<Lesson02_Triangle>();
         case 3:  return std::make_unique<Lesson03_Texture>();
         case 4:  return std::make_unique<Lesson04_3DCube>();
-        default: return std::make_unique<Lesson01_ClearScreen>();
+        default: return nullptr;
         }
     }
 
@@ -57,8 +57,45 @@ namespace
         std::puts("================================================================");
     }
 
+    void UpdateWindowTitle(const ILesson& lesson, double fps)
+    {
+        const std::wstring hud = lesson.GetHudStatus();
+        wchar_t titleBuf[384]{};
+        if (hud.empty())
+        {
+            swprintf_s(
+                titleBuf,
+                L"%s  |  %.1f FPS  (%ux%u)",
+                lesson.GetTitle(),
+                fps,
+                DXWindow::Get().GetWidth(),
+                DXWindow::Get().GetHeight()
+            );
+        }
+        else
+        {
+            swprintf_s(
+                titleBuf,
+                L"%s  |  %s  |  %.1f FPS  (%ux%u)",
+                lesson.GetTitle(),
+                hud.c_str(),
+                fps,
+                DXWindow::Get().GetWidth(),
+                DXWindow::Get().GetHeight()
+            );
+        }
+        DXWindow::Get().SetTitle(titleBuf);
+    }
+
     bool SwitchLesson(int targetIndex, std::unique_ptr<ILesson>& currentLesson, int& currentIndex)
     {
+        auto nextLesson = CreateLesson(targetIndex);
+        if (!nextLesson)
+        {
+            std::printf("[提示] Lesson %02d 尚未注册。\n", targetIndex);
+            return false;
+        }
+
         // 切换课程前必须等 GPU 干完手里的活，否则旧课程的资源可能仍在被 GPU 引用！
         DXContext::Get().FlushGPU();
 
@@ -68,7 +105,6 @@ namespace
             currentLesson.reset();
         }
 
-        auto nextLesson = CreateLesson(targetIndex);
         if (!nextLesson->Init())
         {
             std::fprintf(stderr, "[main] Lesson %02d 初始化失败！请检查控制台或 VS 输出窗口。\n", targetIndex);
@@ -79,7 +115,7 @@ namespace
         currentIndex = targetIndex;
 
         std::printf("[切换] 已进入 Lesson %02d: %s\n", currentIndex, currentLesson->GetSummary());
-        DXWindow::Get().SetTitle(currentLesson->GetTitle());
+        UpdateWindowTitle(*currentLesson, 0.0);
         return true;
     }
 }
@@ -107,7 +143,9 @@ int main()
         using Clock = std::chrono::steady_clock;
         auto prevTime = Clock::now();
         double fpsTimer = 0.0;
+        double lastFps = 0.0;
         int frameCounter = 0;
+        std::wstring prevHud = currentLesson ? currentLesson->GetHudStatus() : L"";
 
         // 2. 渲染主循环
         while (!DXWindow::Get().ShouldClose())
@@ -129,18 +167,21 @@ int main()
                 }
             }
 
-            // 处理切换课程（1~4）与热重载（R）
+            // 处理切换课程（1~8）与热重载（R）
             if (const int reqLesson = DXWindow::Get().ConsumeRequestedLesson(); reqLesson != 0 && reqLesson != currentIndex)
             {
-                if (!SwitchLesson(reqLesson, currentLesson, currentIndex))
+                if (SwitchLesson(reqLesson, currentLesson, currentIndex))
                 {
-                    SwitchLesson(1, currentLesson, currentIndex);
+                    prevHud = currentLesson->GetHudStatus();
                 }
             }
             if (DXWindow::Get().ConsumeReloadRequest())
             {
                 std::printf("[热重载] 正在重新加载 Lesson %02d ...\n", currentIndex);
-                SwitchLesson(currentIndex, currentLesson, currentIndex);
+                if (SwitchLesson(currentIndex, currentLesson, currentIndex))
+                {
+                    prevHud = currentLesson->GetHudStatus();
+                }
             }
             if (DXWindow::Get().ConsumeSpacePressed() && currentLesson)
             {
@@ -164,33 +205,41 @@ int main()
             {
                 currentLesson->Update(dt);
 
-                // 录制命令 -> 执行并同步等待（Lesson 05 会升级为异步多帧 FrameResources）
-                ID3D12GraphicsCommandList* cmdList = DXContext::Get().BeginCommandList();
-                if (cmdList)
+                // 分发渲染方式：
+                //   - Lesson 01~04, 06~08 使用共享的简化同步通道（专注学管线/资源/Shader）
+                //   - Lesson 05 使用 UsesCustomFrameLoop() 演示真实的双帧异步并行 FrameResources！
+                if (currentLesson->UsesCustomFrameLoop())
                 {
-                    currentLesson->Render(cmdList);
-                    DXContext::Get().ExecuteCommandListAndWait();
-                    DXWindow::Get().Present();
+                    currentLesson->RenderCustomFrame();
+                }
+                else
+                {
+                    ID3D12GraphicsCommandList* cmdList = DXContext::Get().BeginCommandList();
+                    if (cmdList)
+                    {
+                        currentLesson->Render(cmdList);
+                        DXContext::Get().ExecuteCommandListAndWait();
+                        DXWindow::Get().Present();
+                    }
                 }
 
-                // 每 0.5 秒更新一次窗口标题显示帧率
+                // 当状态开关变化或每 0.5 秒更新一次窗口标题（显示当前开关与 FPS）
+                const std::wstring curHud = currentLesson->GetHudStatus();
+                const bool hudChanged = (curHud != prevHud);
                 fpsTimer += rawDt;
                 ++frameCounter;
                 if (fpsTimer >= 0.5)
                 {
-                    const double fps = static_cast<double>(frameCounter) / fpsTimer;
-                    wchar_t titleBuf[256]{};
-                    swprintf_s(
-                        titleBuf,
-                        L"%s  |  %.1f FPS  (%ux%u)  [1-4切换 R重载 Space暂停]",
-                        currentLesson->GetTitle(),
-                        fps,
-                        DXWindow::Get().GetWidth(),
-                        DXWindow::Get().GetHeight()
-                    );
-                    DXWindow::Get().SetTitle(titleBuf);
+                    lastFps = static_cast<double>(frameCounter) / fpsTimer;
                     fpsTimer = 0.0;
                     frameCounter = 0;
+                    UpdateWindowTitle(*currentLesson, lastFps);
+                    prevHud = curHud;
+                }
+                else if (hudChanged)
+                {
+                    UpdateWindowTitle(*currentLesson, lastFps);
+                    prevHud = curHud;
                 }
             }
         }

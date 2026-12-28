@@ -32,6 +32,7 @@ bool Lesson03_Texture::Init()
     m_angle = 0.0f;
     m_colorTime = 0.0f;
     m_paused = false;
+    m_tile3x = false;
 
     if (!CreatePipeline())
     {
@@ -59,6 +60,11 @@ void Lesson03_Texture::Update(float dt)
     {
         m_angle += dt * 0.9f;
         m_colorTime += dt * 1.3f;
+    }
+    // 按 T 键切换 1x / 3x UV 平铺（复用 tintColor.w 传给着色器，体验 StaticSampler WRAP + 零开销 RootConstants）
+    if (DXWindow::Get().ConsumeKeyPress('T'))
+    {
+        m_tile3x = !m_tile3x;
     }
 }
 
@@ -146,6 +152,7 @@ bool Lesson03_Texture::CreatePipeline()
         serializedRootSig->GetBufferSize(),
         IID_PPV_ARGS(&m_rootSignature)
     ));
+    DXHelper::SetDebugName(m_rootSignature.Get(), L"Lesson03_RootSig");
 
     // ------------------------------------------------------------------------
     // 2. 编译 HLSL 着色器
@@ -204,6 +211,7 @@ bool Lesson03_Texture::CreatePipeline()
     psoDesc.SampleDesc.Count = 1;
 
     DX_CHECK_RET(device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&m_pipelineState)));
+    DXHelper::SetDebugName(m_pipelineState.Get(), L"Lesson03_PSO");
     return true;
 }
 
@@ -248,6 +256,7 @@ bool Lesson03_Texture::CreateResourcesAndUpload()
         nullptr,
         IID_PPV_ARGS(&m_vertexBuffer)
     ));
+    DXHelper::SetDebugName(m_vertexBuffer.Get(), L"Lesson03_VertexBuffer");
 
     // 4. 创建 DEFAULT 堆 Texture2D 资源
     D3D12_RESOURCE_DESC texDesc{};
@@ -271,11 +280,15 @@ bool Lesson03_Texture::CreateResourcesAndUpload()
         nullptr,
         IID_PPV_ARGS(&m_texture)
     ));
+    DXHelper::SetDebugName(m_texture.Get(), L"Lesson03_Texture2D");
 
     // ------------------------------------------------------------------------
     // 5. 【关键修正】用 GetCopyableFootprints 计算 D3D12 要求的上传布局！
-    //    D3D12 强制要求 Upload Buffer 里的每一行纹理宽度（RowPitch）必须是 256 字节的整数倍。
-    //    D3D12Ez 原版偷懒直接写 width * 4，换一张 300x300 的图就会立刻报错或斜着花屏！
+    //    D3D12 有两个最常混淆的纹理对齐常量，这里一并记住：
+    //      - D3D12_TEXTURE_DATA_PITCH_ALIGNMENT     = 256 字节（每一行像素 RowPitch 必须 256B 对齐）
+    //      - D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT = 512 字节（整张纹理/Mip 起始 Offset 必须 512B 对齐）
+    //    若以后把多个 Mip/多张纹理塞进同一个 Upload Buffer，记得用 512B 对齐起始偏移！
+    //    D3D12Ez 原版偷懒直接写 width * 4，换一张 300x300 的图就会立刻报错或斜着花屏。
     // ------------------------------------------------------------------------
     D3D12_PLACED_SUBRESOURCE_FOOTPRINT texFootprint{};
     UINT numRows = 0;
@@ -365,6 +378,7 @@ bool Lesson03_Texture::CreateResourcesAndUpload()
     heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE; // 要绑给着色器读，必须设 SHADER_VISIBLE！
     heapDesc.NodeMask = 0;
     DX_CHECK_RET(device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_srvHeap)));
+    DXHelper::SetDebugName(m_srvHeap.Get(), L"Lesson03_SRVHeap");
 
     D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
     srvDesc.Format = image.format;
@@ -412,12 +426,13 @@ void Lesson03_Texture::Render(ID3D12GraphicsCommandList* cmdList)
     cmdList->RSSetScissorRects(1, &scissor);
 
     // 更新并通过 RootConstants 直接推送小参数（无需创建 ConstantBuffer！）
+    // 第 4 个分量复用为 UV 缩放因子（1.0 = 单张，3.0 = 3x3 平铺，演示 WRAP 静态采样器）
     const float tintColor[4] =
     {
         0.75f + 0.25f * std::sinf(m_colorTime),
         0.75f + 0.25f * std::sinf(m_colorTime + 2.094f),
         0.75f + 0.25f * std::sinf(m_colorTime + 4.188f),
-        1.0f
+        m_tile3x ? 3.0f : 1.0f
     };
 
     const float width = static_cast<float>(DXWindow::Get().GetWidth());

@@ -17,6 +17,7 @@ namespace
 
 bool Lesson02_Triangle::Init()
 {
+    m_wireframe = false;
     if (!CreatePipeline())
     {
         return false;
@@ -31,13 +32,19 @@ bool Lesson02_Triangle::Init()
 void Lesson02_Triangle::Shutdown()
 {
     m_vertexBuffer.Reset();
-    m_pipelineState.Reset();
+    m_psoWireframe.Reset();
+    m_psoSolid.Reset();
     m_rootSignature.Reset();
 }
 
 void Lesson02_Triangle::Update(float dt)
 {
     (void)dt;
+    // 按 T 键在“实体填充 PSO”与“线框填充 PSO”之间实时切换
+    if (DXWindow::Get().ConsumeKeyPress('T'))
+    {
+        m_wireframe = !m_wireframe;
+    }
 }
 
 bool Lesson02_Triangle::CreatePipeline()
@@ -78,6 +85,7 @@ bool Lesson02_Triangle::CreatePipeline()
         serializedRootSig->GetBufferSize(),
         IID_PPV_ARGS(&m_rootSignature)
     ));
+    DXHelper::SetDebugName(m_rootSignature.Get(), L"Lesson02_RootSig");
 
     // ------------------------------------------------------------------------
     // 2. 运行时编译 HLSL（按 R 键可随时修改 Shaders/02_Triangle/Triangle.hlsl 并热重载！）
@@ -139,7 +147,15 @@ bool Lesson02_Triangle::CreatePipeline()
     psoDesc.SampleDesc.Count = 1;
     psoDesc.SampleDesc.Quality = 0;
 
-    DX_CHECK_RET(device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&m_pipelineState)));
+    // 烘焙“实体填充 PSO”
+    DX_CHECK_RET(device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&m_psoSolid)));
+    DXHelper::SetDebugName(m_psoSolid.Get(), L"Lesson02_PSO_Solid");
+
+    // 再基于同一份描述符只改 FillMode，烘焙“线框 PSO”（按 T 键零开销切换！）
+    psoDesc.RasterizerState.FillMode = D3D12_FILL_MODE_WIREFRAME;
+    psoDesc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
+    DX_CHECK_RET(device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&m_psoWireframe)));
+    DXHelper::SetDebugName(m_psoWireframe.Get(), L"Lesson02_PSO_Wireframe");
     return true;
 }
 
@@ -167,6 +183,7 @@ bool Lesson02_Triangle::CreateVertexBuffer()
         nullptr,
         IID_PPV_ARGS(&m_vertexBuffer)
     ));
+    DXHelper::SetDebugName(m_vertexBuffer.Get(), L"Lesson02_VertexBuffer");
 
     // 2. 在 UPLOAD 堆（CPU 可写、GPU 可读）创建临时中转缓冲，初始状态必须是 GENERIC_READ！
     ComPtr<ID3D12Resource> uploadBuffer;
@@ -234,9 +251,10 @@ void Lesson02_Triangle::Render(ID3D12GraphicsCommandList* cmdList)
     cmdList->ClearRenderTargetView(rtvHandle, clearColor, 0, nullptr);
     cmdList->OMSetRenderTargets(1, &rtvHandle, FALSE, nullptr);
 
-    // 3. 绑定 PSO 和 RootSignature
+    // 3. 绑定 PSO 和 RootSignature（按 T 切换提前烘焙好的实体/线框 PSO）
     //    注意：即使 PSO 里填了 pRootSignature，录制命令时也必须再调一次 SetGraphicsRootSignature！
-    cmdList->SetPipelineState(m_pipelineState.Get());
+    ID3D12PipelineState* activePso = m_wireframe ? m_psoWireframe.Get() : m_psoSolid.Get();
+    cmdList->SetPipelineState(activePso);
     cmdList->SetGraphicsRootSignature(m_rootSignature.Get());
 
     // 4. 设置视口与裁剪矩形（DX12 中裁剪矩形 ScissorRect 是强制必设的，漏设什么都画不出来！）

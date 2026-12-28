@@ -23,6 +23,8 @@ bool Lesson04_3DCube::Init()
     m_rotY = 0.0f;
     m_rotX = 0.0f;
     m_paused = false;
+    m_depthEnabled = true;
+    m_wireframe = false;
 
     if (!CreatePipeline())
     {
@@ -44,6 +46,7 @@ bool Lesson04_3DCube::Init()
     dsvHeapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE; // DSV 堆不能设为 SHADER_VISIBLE
     dsvHeapDesc.NodeMask = 0;
     DX_CHECK_RET(DXContext::Get().GetDevice()->CreateDescriptorHeap(&dsvHeapDesc, IID_PPV_ARGS(&m_dsvHeap)));
+    DXHelper::SetDebugName(m_dsvHeap.Get(), L"Lesson04_DSVHeap");
 
     return CreateDepthBuffer(DXWindow::Get().GetWidth(), DXWindow::Get().GetHeight());
 }
@@ -62,7 +65,9 @@ void Lesson04_3DCube::Shutdown()
     m_constantBuffer.Reset();
     m_indexBuffer.Reset();
     m_vertexBuffer.Reset();
-    m_pipelineState.Reset();
+    m_psoWireframe.Reset();
+    m_psoDepthOff.Reset();
+    m_psoDepthOn.Reset();
     m_rootSignature.Reset();
 }
 
@@ -78,6 +83,14 @@ void Lesson04_3DCube::Update(float dt)
     {
         m_rotY += dt * 1.1f;
         m_rotX += dt * 0.55f;
+    }
+    if (DXWindow::Get().ConsumeKeyPress('T'))
+    {
+        m_depthEnabled = !m_depthEnabled;
+    }
+    if (DXWindow::Get().ConsumeKeyPress('F'))
+    {
+        m_wireframe = !m_wireframe;
     }
 
     using namespace DirectX;
@@ -146,6 +159,7 @@ bool Lesson04_3DCube::CreatePipeline()
         serializedRootSig->GetBufferSize(),
         IID_PPV_ARGS(&m_rootSignature)
     ));
+    DXHelper::SetDebugName(m_rootSignature.Get(), L"Lesson04_RootSig");
 
     // 2. 编译 HLSL
     ComPtr<ID3DBlob> vsBlob;
@@ -194,7 +208,23 @@ bool Lesson04_3DCube::CreatePipeline()
     psoDesc.SampleMask = UINT_MAX;
     psoDesc.SampleDesc.Count = 1;
 
-    DX_CHECK_RET(device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&m_pipelineState)));
+    // 1) 标准 PSO：开启深度测试 + 背面剔除
+    DX_CHECK_RET(device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&m_psoDepthOn)));
+    DXHelper::SetDebugName(m_psoDepthOn.Get(), L"Lesson04_PSO_DepthOn");
+
+    // 2) 对比 PSO：关闭深度测试（按 T 键即可直观看到背面/远面覆盖近面的穿模现象！）
+    D3D12_GRAPHICS_PIPELINE_STATE_DESC noDepthDesc = psoDesc;
+    noDepthDesc.DepthStencilState.DepthEnable = FALSE;
+    noDepthDesc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+    DX_CHECK_RET(device->CreateGraphicsPipelineState(&noDepthDesc, IID_PPV_ARGS(&m_psoDepthOff)));
+    DXHelper::SetDebugName(m_psoDepthOff.Get(), L"Lesson04_PSO_DepthOff");
+
+    // 3) 线框 PSO（按 F 键查看三角形网格拓扑）
+    D3D12_GRAPHICS_PIPELINE_STATE_DESC wireDesc = psoDesc;
+    wireDesc.RasterizerState.FillMode = D3D12_FILL_MODE_WIREFRAME;
+    wireDesc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
+    DX_CHECK_RET(device->CreateGraphicsPipelineState(&wireDesc, IID_PPV_ARGS(&m_psoWireframe)));
+    DXHelper::SetDebugName(m_psoWireframe.Get(), L"Lesson04_PSO_Wireframe");
     return true;
 }
 
@@ -254,8 +284,10 @@ bool Lesson04_3DCube::CreateCubeGeometry()
 
     DX_CHECK_RET(device->CreateCommittedResource(
         &defaultHeap, D3D12_HEAP_FLAG_NONE, &vbDesc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&m_vertexBuffer)));
+    DXHelper::SetDebugName(m_vertexBuffer.Get(), L"Lesson04_CubeVB");
     DX_CHECK_RET(device->CreateCommittedResource(
         &defaultHeap, D3D12_HEAP_FLAG_NONE, &ibDesc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&m_indexBuffer)));
+    DXHelper::SetDebugName(m_indexBuffer.Get(), L"Lesson04_CubeIB");
 
     // 单个临时 Upload Buffer 同时搬运顶点缓冲和索引缓冲
     ComPtr<ID3D12Resource> uploadBuffer;
@@ -316,6 +348,7 @@ bool Lesson04_3DCube::CreateConstantBuffer()
         nullptr,
         IID_PPV_ARGS(&m_constantBuffer)
     ));
+    DXHelper::SetDebugName(m_constantBuffer.Get(), L"Lesson04_ConstantBuffer");
 
     // 持久映射：只 Map 一次，后续 Update() 直接 memcpy，Shutdown() 时 Unmap
     const D3D12_RANGE readRange{ 0, 0 };
@@ -362,6 +395,7 @@ bool Lesson04_3DCube::CreateDepthBuffer(UINT width, UINT height)
         &optClear,
         IID_PPV_ARGS(&m_depthBuffer)
     ));
+    DXHelper::SetDebugName(m_depthBuffer.Get(), L"Lesson04_DepthBuffer");
 
     device->CreateDepthStencilView(m_depthBuffer.Get(), nullptr, m_dsvHeap->GetCPUDescriptorHandleForHeapStart());
     return true;
@@ -386,7 +420,10 @@ void Lesson04_3DCube::Render(ID3D12GraphicsCommandList* cmdList)
     cmdList->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
     cmdList->OMSetRenderTargets(1, &rtvHandle, FALSE, &dsvHandle);
 
-    cmdList->SetPipelineState(m_pipelineState.Get());
+    ID3D12PipelineState* activePso = m_wireframe
+        ? m_psoWireframe.Get()
+        : (m_depthEnabled ? m_psoDepthOn.Get() : m_psoDepthOff.Get());
+    cmdList->SetPipelineState(activePso);
     cmdList->SetGraphicsRootSignature(m_rootSignature.Get());
 
     const D3D12_VIEWPORT vp = DXWindow::Get().GetViewport();

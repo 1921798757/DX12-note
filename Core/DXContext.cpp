@@ -53,6 +53,22 @@ bool DXContext::Init()
         D3D_FEATURE_LEVEL_11_0,
         IID_PPV_ARGS(&m_device)
     ));
+    DXHelper::SetDebugName(m_device.Get(), L"DXContext_Device");
+
+#ifdef _DEBUG
+    // 【主动报错机制：ID3D12InfoQueue 自动断点】
+    // 平时如果 Debug Layer 只是往输出窗口打印一行字，新手很容易忽略掉。
+    // 当你通过 Visual Studio 按 F5 调试（IsDebuggerPresent() == true）时，
+    // 打开 SetBreakOnSeverity，只要写出严重的 D3D12 报错/内存损坏，程序会立刻断在出错的那一行 C++ 代码！
+    // 加 IsDebuggerPresent() 判断是为了防止直接双击 exe（没有挂调试器）时触发中断崩溃。
+    ComPtr<ID3D12InfoQueue> infoQueue;
+    if (SUCCEEDED(m_device.As(&infoQueue)) && IsDebuggerPresent())
+    {
+        infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, TRUE);
+        infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, TRUE);
+        std::puts("[DXContext] 检测到调试器：已开启 ID3D12InfoQueue 错误自动断点");
+    }
+#endif
 
     // 4. 创建 DIRECT 类型的命令队列（图形 + 计算 + 拷贝命令都可以往里提交）
     //    进阶知识：D3D12 还有 COMPUTE（异步计算）和 COPY（专用搬运）两种队列类型。
@@ -62,9 +78,11 @@ bool DXContext::Init()
     queueDesc.Flags = D3D12_COMMAND_QUEUE_FLAG_NONE;
     queueDesc.NodeMask = 0;
     DX_CHECK_RET(m_device->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&m_cmdQueue)));
+    DXHelper::SetDebugName(m_cmdQueue.Get(), L"DXContext_DirectQueue");
 
     // 5. 创建 Fence 与 Windows 事件句柄，用于让 CPU 睡眠等待 GPU 完成
     DX_CHECK_RET(m_device->CreateFence(m_fenceValue, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&m_fence)));
+    DXHelper::SetDebugName(m_fence.Get(), L"DXContext_SharedFence");
     m_fenceEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!m_fenceEvent)
     {
@@ -80,6 +98,7 @@ bool DXContext::Init()
         D3D12_COMMAND_LIST_TYPE_DIRECT,
         IID_PPV_ARGS(&m_cmdAllocator)
     ));
+    DXHelper::SetDebugName(m_cmdAllocator.Get(), L"DXContext_SharedCmdAllocator");
 
     DX_CHECK_RET(m_device->CreateCommandList(
         0,
@@ -88,6 +107,7 @@ bool DXContext::Init()
         nullptr, // 初始 PSO 为 nullptr，后续每课渲染前再 SetPipelineState
         IID_PPV_ARGS(&m_cmdList)
     ));
+    DXHelper::SetDebugName(m_cmdList.Get(), L"DXContext_SharedCmdList");
 
     // CreateCommandList 刚创建完默认处于“录制中（Open）”状态，
     // 这里立刻 Close()，以便所有后续使用统一走 BeginCommandList() -> Reset() 流程。

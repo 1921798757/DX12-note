@@ -27,6 +27,22 @@ namespace DXHelper
         return (size + alignment - 1) & ~(alignment - 1);
     }
 
+    // 给 D3D12 GPU 对象起一个可读的调试名称（仅在 Debug 模式下生效）
+    // 好处：一旦 Debug Layer 报错、发生对象泄漏、或在 RenderDoc/PIX 抓帧时，
+    //       你看到的不再是 "0x0000023A..." 这种匿名地址，而是 "Lesson04_DepthBuffer" 这样一目了然的名字！
+    inline void SetDebugName(ID3D12Object* obj, const wchar_t* name)
+    {
+#ifdef _DEBUG
+        if (obj && name)
+        {
+            obj->SetName(name);
+        }
+#else
+        (void)obj;
+        (void)name;
+#endif
+    }
+
     // 检查 HRESULT，失败时打印错误码、表达式、文件和行号（同时输出到控制台和 VS 调试输出窗口）
     inline bool CheckHR(HRESULT hr, const char* expr, const char* file, int line)
     {

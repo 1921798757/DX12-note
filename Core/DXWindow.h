@@ -50,9 +50,15 @@ public:
     D3D12_RECT GetScissorRect() const;
 
     // 按键消费接口（由 main.cpp 主循环每帧取走一次）
-    int ConsumeRequestedLesson();   // 按下 1~4 返回课程编号，否则返回 0
+    int ConsumeRequestedLesson();   // 按下 1~8 返回课程编号，否则返回 0
     bool ConsumeReloadRequest();    // 按下 R 请求热重载当前课程（重新编译 Shader + 重建资源）
     bool ConsumeSpacePressed();     // 按下 Space 暂停/恢复动画
+
+    // 通用键鼠输入查询接口（供教学对比开关 T/F/C 和 Lesson 08 自由相机使用）
+    bool IsKeyDown(int vk) const;                      // 持续按住状态（如 WASD 移动）
+    bool ConsumeKeyPress(int vk);                      // 单次按下边沿（如 T/F 切换模式）
+    bool IsRightMouseDown() const { return m_rightMouseDown; }
+    void ConsumeMouseDelta(float& outDx, float& outDy); // 读取并清零本帧鼠标相对位移
 
     // 单例接口
     DXWindow(const DXWindow&) = delete;
@@ -90,6 +96,15 @@ private:
     int m_requestedLesson = 0;
     bool m_reloadRequested = false;
     bool m_spacePressed = false;
+
+    // 通用键鼠输入状态（256 个 Win32 虚拟键码）
+    bool m_keysDown[256]{};
+    bool m_keysPressedOnce[256]{};
+    bool m_rightMouseDown = false;
+    int m_lastMouseX = 0;
+    int m_lastMouseY = 0;
+    float m_mouseDeltaX = 0.0f;
+    float m_mouseDeltaY = 0.0f;
 
     // 保存进入全屏前的窗口矩形，方便按 F11 恢复原窗口大小与位置
     RECT m_windowedRect{};

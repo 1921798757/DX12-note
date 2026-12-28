@@ -37,9 +37,13 @@ public:
     void Render(ID3D12GraphicsCommandList* cmdList) override;
 
     const wchar_t* GetTitle() const override { return L"Lesson 02 - 最小渲染管线 (彩色三角形)"; }
+    std::wstring GetHudStatus() const override
+    {
+        return m_wireframe ? L"[T] 线框 PSO" : L"[T] 实体 PSO";
+    }
     const char* GetSummary() const override
     {
-        return "掌握 Upload->Default 显存上传、最小 RootSignature、PSO 打包与 DrawInstanced";
+        return "掌握 Upload->Default 显存上传、最小 RootSignature、双 PSO 切换([T] 实体/线框)与 DrawInstanced";
     }
 
 private:
@@ -48,7 +52,10 @@ private:
 
 private:
     ComPtr<ID3D12RootSignature> m_rootSignature;
-    ComPtr<ID3D12PipelineState> m_pipelineState;
+    // DX12 不会在运行时“修改填充模式”，而是提前烘焙好两个 PSO 直接切换指针！
+    ComPtr<ID3D12PipelineState> m_psoSolid;
+    ComPtr<ID3D12PipelineState> m_psoWireframe;
+    bool m_wireframe = false;
 
     ComPtr<ID3D12Resource> m_vertexBuffer;
     D3D12_VERTEX_BUFFER_VIEW m_vbView{};

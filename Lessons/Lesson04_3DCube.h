@@ -36,9 +36,15 @@ public:
     void OnTogglePause() override { m_paused = !m_paused; }
 
     const wchar_t* GetTitle() const override { return L"Lesson 04 - 3D 旋转立方体 (IB + CBV + DSV)"; }
+    std::wstring GetHudStatus() const override
+    {
+        std::wstring s = m_depthEnabled ? L"[T] 深度测试: 开" : L"[T] 深度测试: 关(穿模演示)";
+        s += m_wireframe ? L" | [F] 线框" : L" | [F] 实体";
+        return s;
+    }
     const char* GetSummary() const override
     {
-        return "掌握 IndexBuffer、256B 对齐持久映射 Root CBV、深度缓冲 DSV 重建与 DirectXMath MVP";
+        return "掌握 IndexBuffer、256B 对齐持久映射 Root CBV、DSV 重建与三 PSO 切换([T] 深度开关 [F] 线框)";
     }
 
 private:
@@ -57,7 +63,12 @@ private:
     static_assert((sizeof(ObjectConstants) % 256) == 0, "D3D12 CBV 大小必须是 256 字节的整数倍！");
 
     ComPtr<ID3D12RootSignature> m_rootSignature;
-    ComPtr<ID3D12PipelineState> m_pipelineState;
+    // 预烘焙三个 PSO，实时对比“深度测试开/关”与“线框模式”
+    ComPtr<ID3D12PipelineState> m_psoDepthOn;
+    ComPtr<ID3D12PipelineState> m_psoDepthOff;
+    ComPtr<ID3D12PipelineState> m_psoWireframe;
+    bool m_depthEnabled = true;
+    bool m_wireframe = false;
 
     ComPtr<ID3D12Resource> m_vertexBuffer;
     D3D12_VERTEX_BUFFER_VIEW m_vbView{};

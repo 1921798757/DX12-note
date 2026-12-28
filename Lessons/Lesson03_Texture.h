@@ -38,9 +38,13 @@ public:
     void OnTogglePause() override { m_paused = !m_paused; }
 
     const wchar_t* GetTitle() const override { return L"Lesson 03 - 纹理贴图与根常量 (修正版 D3D12Ez)"; }
+    std::wstring GetHudStatus() const override
+    {
+        return m_tile3x ? L"[T] UV 平铺: 3x" : L"[T] UV 平铺: 1x";
+    }
     const char* GetSummary() const override
     {
-        return "掌握 Texture2D 256B 对齐上传、SHADER_VISIBLE 描述符堆、RootConstants/DescriptorTable/StaticSampler";
+        return "掌握 Texture2D 256B/512B 对齐上传、SHADER_VISIBLE 堆与 RootConstants([T] 1x/3x UV 平铺)";
     }
 
 private:
@@ -60,4 +64,5 @@ private:
     float m_angle = 0.0f;
     float m_colorTime = 0.0f;
     bool m_paused = false;
+    bool m_tile3x = false;
 };
