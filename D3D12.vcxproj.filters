@@ -1,36 +1,99 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="源文件">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    <Filter Include="Core">
+      <UniqueIdentifier>{b726f37a-6124-4a51-9b56-a6fb742201a1}</UniqueIdentifier>
     </Filter>
-    <Filter Include="头文件">
-      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
-      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
+    <Filter Include="Lessons">
+      <UniqueIdentifier>{8f89d2f2-6d3c-4f2b-9d1a-44e5e93f6c22}</UniqueIdentifier>
     </Filter>
-    <Filter Include="资源文件">
-      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
-      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    <Filter Include="Shaders">
+      <UniqueIdentifier>{51b84c03-92f4-4d62-b84c-c7b1e39d1088}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Docs">
+      <UniqueIdentifier>{32a4f1b2-20cf-4a62-8421-c1f74b239011}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="main.cpp">
-      <Filter>源文件</Filter>
+    <ClCompile Include="Core\DXContext.cpp">
+      <Filter>Core</Filter>
     </ClCompile>
-    <ClCompile Include="Debug\DXDebugLayer.cpp">
-      <Filter>源文件</Filter>
+    <ClCompile Include="Core\DXDebugLayer.cpp">
+      <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="Core\DXWindow.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Core\ImageLoader.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Core\ShaderHelper.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Lessons\Lesson01_ClearScreen.cpp">
+      <Filter>Lessons</Filter>
+    </ClCompile>
+    <ClCompile Include="Lessons\Lesson02_Triangle.cpp">
+      <Filter>Lessons</Filter>
+    </ClCompile>
+    <ClCompile Include="Lessons\Lesson03_Texture.cpp">
+      <Filter>Lessons</Filter>
+    </ClCompile>
+    <ClCompile Include="Lessons\Lesson04_3DCube.cpp">
+      <Filter>Lessons</Filter>
+    </ClCompile>
+    <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Support\WinInclude.h">
-      <Filter>头文件</Filter>
+    <ClInclude Include="Core\DXContext.h">
+      <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="Support\ComPointer.h">
-      <Filter>头文件</Filter>
+    <ClInclude Include="Core\DXDebugLayer.h">
+      <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="Debug\DXDebugLayer.h">
-      <Filter>头文件</Filter>
+    <ClInclude Include="Core\DXHelper.h">
+      <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="Core\DXWindow.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\ImageLoader.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\ShaderHelper.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\WinInclude.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Lessons\ILesson.h">
+      <Filter>Lessons</Filter>
+    </ClInclude>
+    <ClInclude Include="Lessons\Lesson01_ClearScreen.h">
+      <Filter>Lessons</Filter>
+    </ClInclude>
+    <ClInclude Include="Lessons\Lesson02_Triangle.h">
+      <Filter>Lessons</Filter>
+    </ClInclude>
+    <ClInclude Include="Lessons\Lesson03_Texture.h">
+      <Filter>Lessons</Filter>
+    </ClInclude>
+    <ClInclude Include="Lessons\Lesson04_3DCube.h">
+      <Filter>Lessons</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Shaders\02_Triangle\Triangle.hlsl">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="Shaders\03_Texture\Texture.hlsl">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="Shaders\04_3DCube\Cube3D.hlsl">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="LEARN_D3D12.md">
+      <Filter>Docs</Filter>
+    </None>
   </ItemGroup>
 </Project>

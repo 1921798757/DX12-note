@@ -1,14 +1,211 @@
-#include<iostream>
+#include <Core/WinInclude.h>
+#include <Core/DXContext.h>
+#include <Core/DXDebugLayer.h>
+#include <Core/DXWindow.h>
 
-#include<Support/WinInclude.h>
-#include<Support/ComPointer.h>
+#include <Lessons/ILesson.h>
+#include <Lessons/Lesson01_ClearScreen.h>
+#include <Lessons/Lesson02_Triangle.h>
+#include <Lessons/Lesson03_Texture.h>
+#include <Lessons/Lesson04_3DCube.h>
 
-#include<Debug/DXDebugLayer.h>
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <memory>
+#include <string>
+
+// ============================================================================
+// main.cpp —— D3D12 场景化学习工程入口
+// ----------------------------------------------------------------------------
+// 【想单步断点调试某一课？】
+//   直接改下面这一行 kDefaultLesson（1~4）即可启动直达对应场景！
+// 【运行时快捷键】
+//   1 ~ 4 : 实时切换学习场景（自动 FlushGPU 并安全释放旧场景资源）
+//   R     : 热重载当前场景（重新编译 HLSL 着色器并重建资源）
+//   Space : 暂停 / 恢复动画
+//   F11   : 切换无边框全屏
+//   ESC   : 退出程序（Debug 下会自动检查是否有 COM 对象泄漏）
+// ============================================================================
+constexpr int kDefaultLesson = 1;
+
+namespace
+{
+    std::unique_ptr<ILesson> CreateLesson(int lessonIndex)
+    {
+        switch (lessonIndex)
+        {
+        case 1:  return std::make_unique<Lesson01_ClearScreen>();
+        case 2:  return std::make_unique<Lesson02_Triangle>();
+        case 3:  return std::make_unique<Lesson03_Texture>();
+        case 4:  return std::make_unique<Lesson04_3DCube>();
+        default: return std::make_unique<Lesson01_ClearScreen>();
+        }
+    }
+
+    void PrintMenu()
+    {
+        std::puts("================================================================");
+        std::puts("  D3D12 场景化实战学习工程 (Phase 1: Lesson 01 ~ 04)");
+        std::puts("----------------------------------------------------------------");
+        std::puts("  [1] Lesson 01 : 清屏与命令录制模型 (Barrier 入门)");
+        std::puts("  [2] Lesson 02 : 最小渲染管线 (彩色三角形 / Upload->Default / PSO)");
+        std::puts("  [3] Lesson 03 : 纹理贴图与根常量 (修正版 D3D12Ez / 256B RowPitch)");
+        std::puts("  [4] Lesson 04 : 3D 旋转立方体 (IB / Root CBV / 深度缓冲 DSV)");
+        std::puts("----------------------------------------------------------------");
+        std::puts("  快捷键: [1-4] 切换课程 | [R] 热重载 Shader | [Space] 暂停 | [F11] 全屏 | [ESC] 退出");
+        std::puts("================================================================");
+    }
+
+    bool SwitchLesson(int targetIndex, std::unique_ptr<ILesson>& currentLesson, int& currentIndex)
+    {
+        // 切换课程前必须等 GPU 干完手里的活，否则旧课程的资源可能仍在被 GPU 引用！
+        DXContext::Get().FlushGPU();
+
+        if (currentLesson)
+        {
+            currentLesson->Shutdown();
+            currentLesson.reset();
+        }
+
+        auto nextLesson = CreateLesson(targetIndex);
+        if (!nextLesson->Init())
+        {
+            std::fprintf(stderr, "[main] Lesson %02d 初始化失败！请检查控制台或 VS 输出窗口。\n", targetIndex);
+            return false;
+        }
+
+        currentLesson = std::move(nextLesson);
+        currentIndex = targetIndex;
+
+        std::printf("[切换] 已进入 Lesson %02d: %s\n", currentIndex, currentLesson->GetSummary());
+        DXWindow::Get().SetTitle(currentLesson->GetTitle());
+        return true;
+    }
+}
 
 int main()
 {
-	DXDebugLayer::Get().Init();
+    // 让 Windows 控制台正确显示 UTF-8 中文日志
+    SetConsoleOutputCP(CP_UTF8);
+    PrintMenu();
 
+    // 1. 调试层必须在 D3D12CreateDevice 之前开启
+    DXDebugLayer::Get().Init();
 
-	DXDebugLayer::Get().Shutdown();
+    if (DXContext::Get().Init() && DXWindow::Get().Init(1280, 720, L"D3D12 学习项目"))
+    {
+        int currentIndex = 0;
+        std::unique_ptr<ILesson> currentLesson;
+
+        if (!SwitchLesson(kDefaultLesson, currentLesson, currentIndex))
+        {
+            std::fputs("[main] 默认课程初始化失败，尝试回退到 Lesson 01。\n", stderr);
+            SwitchLesson(1, currentLesson, currentIndex);
+        }
+
+        using Clock = std::chrono::steady_clock;
+        auto prevTime = Clock::now();
+        double fpsTimer = 0.0;
+        int frameCounter = 0;
+
+        // 2. 渲染主循环
+        while (!DXWindow::Get().ShouldClose())
+        {
+            DXWindow::Get().Update();
+            if (DXWindow::Get().ShouldClose())
+            {
+                break;
+            }
+
+            // 处理窗口大小改变（最小化时暂停渲染，恢复时重建 SwapChain 与深度缓冲）
+            if (DXWindow::Get().ShouldResize())
+            {
+                DXContext::Get().FlushGPU();
+                DXWindow::Get().Resize();
+                if (currentLesson)
+                {
+                    currentLesson->OnResize(DXWindow::Get().GetWidth(), DXWindow::Get().GetHeight());
+                }
+            }
+
+            // 处理切换课程（1~4）与热重载（R）
+            if (const int reqLesson = DXWindow::Get().ConsumeRequestedLesson(); reqLesson != 0 && reqLesson != currentIndex)
+            {
+                if (!SwitchLesson(reqLesson, currentLesson, currentIndex))
+                {
+                    SwitchLesson(1, currentLesson, currentIndex);
+                }
+            }
+            if (DXWindow::Get().ConsumeReloadRequest())
+            {
+                std::printf("[热重载] 正在重新加载 Lesson %02d ...\n", currentIndex);
+                SwitchLesson(currentIndex, currentLesson, currentIndex);
+            }
+            if (DXWindow::Get().ConsumeSpacePressed() && currentLesson)
+            {
+                currentLesson->OnTogglePause();
+            }
+
+            // 计算帧间隔 dt（钳制上限，避免打断点恢复时动画瞬移）
+            const auto now = Clock::now();
+            const float rawDt = std::chrono::duration<float>(now - prevTime).count();
+            prevTime = now;
+            const float dt = std::clamp(rawDt, 0.0f, 0.1f);
+
+            // 窗口最小化时不提交渲染，避免 0x0 资源问题与无效耗电
+            if (DXWindow::Get().IsMinimized())
+            {
+                Sleep(16);
+                continue;
+            }
+
+            if (currentLesson)
+            {
+                currentLesson->Update(dt);
+
+                // 录制命令 -> 执行并同步等待（Lesson 05 会升级为异步多帧 FrameResources）
+                ID3D12GraphicsCommandList* cmdList = DXContext::Get().BeginCommandList();
+                if (cmdList)
+                {
+                    currentLesson->Render(cmdList);
+                    DXContext::Get().ExecuteCommandListAndWait();
+                    DXWindow::Get().Present();
+                }
+
+                // 每 0.5 秒更新一次窗口标题显示帧率
+                fpsTimer += rawDt;
+                ++frameCounter;
+                if (fpsTimer >= 0.5)
+                {
+                    const double fps = static_cast<double>(frameCounter) / fpsTimer;
+                    wchar_t titleBuf[256]{};
+                    swprintf_s(
+                        titleBuf,
+                        L"%s  |  %.1f FPS  (%ux%u)  [1-4切换 R重载 Space暂停]",
+                        currentLesson->GetTitle(),
+                        fps,
+                        DXWindow::Get().GetWidth(),
+                        DXWindow::Get().GetHeight()
+                    );
+                    DXWindow::Get().SetTitle(titleBuf);
+                    fpsTimer = 0.0;
+                    frameCounter = 0;
+                }
+            }
+        }
+
+        // 3. 严格按创建逆序清理：先等待 GPU -> 释放课程 -> 关窗口 -> 关设备 -> 查泄漏
+        DXContext::Get().FlushGPU();
+        if (currentLesson)
+        {
+            currentLesson->Shutdown();
+            currentLesson.reset();
+        }
+    }
+
+    DXWindow::Get().Shutdown();
+    DXContext::Get().Shutdown();
+    DXDebugLayer::Get().Shutdown();
+    return 0;
 }
