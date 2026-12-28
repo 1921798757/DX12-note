@@ -160,6 +160,7 @@
     <ClCompile Include="Lessons\Lesson02_Triangle.cpp" />
     <ClCompile Include="Lessons\Lesson03_Texture.cpp" />
     <ClCompile Include="Lessons\Lesson04_3DCube.cpp" />
+    <ClCompile Include="Lessons\Lesson05_LightingMultiFrame.cpp" />
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -175,12 +176,14 @@
     <ClInclude Include="Lessons\Lesson02_Triangle.h" />
     <ClInclude Include="Lessons\Lesson03_Texture.h" />
     <ClInclude Include="Lessons\Lesson04_3DCube.h" />
+    <ClInclude Include="Lessons\Lesson05_LightingMultiFrame.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="LEARN_D3D12.md" />
     <None Include="Shaders\02_Triangle\Triangle.hlsl" />
     <None Include="Shaders\03_Texture\Texture.hlsl" />
     <None Include="Shaders\04_3DCube\Cube3D.hlsl" />
+    <None Include="Shaders\05_Lighting\BlinnPhong.hlsl" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

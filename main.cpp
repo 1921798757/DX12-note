@@ -8,6 +8,7 @@
 #include <Lessons/Lesson02_Triangle.h>
 #include <Lessons/Lesson03_Texture.h>
 #include <Lessons/Lesson04_3DCube.h>
+#include <Lessons/Lesson05_LightingMultiFrame.h>
 
 #include <algorithm>
 #include <chrono>
@@ -39,6 +40,7 @@ namespace
         case 2:  return std::make_unique<Lesson02_Triangle>();
         case 3:  return std::make_unique<Lesson03_Texture>();
         case 4:  return std::make_unique<Lesson04_3DCube>();
+        case 5:  return std::make_unique<Lesson05_LightingMultiFrame>();
         default: return nullptr;
         }
     }
@@ -52,6 +54,7 @@ namespace
         std::puts("  [2] Lesson 02 : 最小渲染管线 (彩色三角形 / Upload->Default / PSO)");
         std::puts("  [3] Lesson 03 : 纹理贴图与根常量 (修正版 D3D12Ez / 256B RowPitch)");
         std::puts("  [4] Lesson 04 : 3D 旋转立方体 (IB / Root CBV / 深度缓冲 DSV)");
+        std::puts("  [5] Lesson 05 : 双帧异步并行 (FrameResources) + 多物体 Blinn-Phong 光照");
         std::puts("----------------------------------------------------------------");
         std::puts("  快捷键: [1-4] 切换课程 | [R] 热重载 Shader | [Space] 暂停 | [F11] 全屏 | [ESC] 退出");
         std::puts("================================================================");
