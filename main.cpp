@@ -11,6 +11,7 @@
 #include <Lessons/Lesson05_LightingMultiFrame.h>
 #include <Lessons/Lesson06_PostProcessRTT.h>
 #include <Lessons/Lesson07_ComputeShader.h>
+#include <Lessons/Lesson08_InstancingCamera.h>
 
 #include <algorithm>
 #include <chrono>
@@ -19,14 +20,15 @@
 #include <string>
 
 // ============================================================================
-// main.cpp —— D3D12 场景化学习工程入口
+// main.cpp —— D3D12 场景化学习工程入口（完整 8 大场景）
 // ----------------------------------------------------------------------------
 // 【想单步断点调试某一课？】
-//   直接改下面这一行 kDefaultLesson（1~4）即可启动直达对应场景！
+//   直接改下面这一行 kDefaultLesson（1~8）即可启动直达对应场景！
 // 【运行时快捷键】
-//   1 ~ 4 : 实时切换学习场景（自动 FlushGPU 并安全释放旧场景资源）
+//   1 ~ 8 : 实时切换学习场景（自动 FlushGPU 并安全释放旧场景资源）
 //   R     : 热重载当前场景（重新编译 HLSL 着色器并重建资源）
 //   Space : 暂停 / 恢复动画
+//   T / F : 当前场景的教学对比开关（状态实时显示在窗口标题栏）
 //   F11   : 切换无边框全屏
 //   ESC   : 退出程序（Debug 下会自动检查是否有 COM 对象泄漏）
 // ============================================================================
@@ -45,6 +47,7 @@ namespace
         case 5:  return std::make_unique<Lesson05_LightingMultiFrame>();
         case 6:  return std::make_unique<Lesson06_PostProcessRTT>();
         case 7:  return std::make_unique<Lesson07_ComputeShader>();
+        case 8:  return std::make_unique<Lesson08_InstancingCamera>();
         default: return nullptr;
         }
     }
@@ -52,17 +55,18 @@ namespace
     void PrintMenu()
     {
         std::puts("================================================================");
-        std::puts("  D3D12 场景化实战学习工程 (Phase 1: Lesson 01 ~ 04)");
+        std::puts("  D3D12 场景化实战学习工程 (完整版: Lesson 01 ~ 08)");
         std::puts("----------------------------------------------------------------");
         std::puts("  [1] Lesson 01 : 清屏与命令录制模型 (Barrier 入门)");
-        std::puts("  [2] Lesson 02 : 最小渲染管线 (彩色三角形 / Upload->Default / PSO)");
-        std::puts("  [3] Lesson 03 : 纹理贴图与根常量 (修正版 D3D12Ez / 256B RowPitch)");
-        std::puts("  [4] Lesson 04 : 3D 旋转立方体 (IB / Root CBV / 深度缓冲 DSV)");
-        std::puts("  [5] Lesson 05 : 双帧异步并行 (FrameResources) + 多物体 Blinn-Phong 光照");
-        std::puts("  [6] Lesson 06 : 离屏渲染目标 (RTT) + 全屏三角形多滤镜后处理");
-        std::puts("  [7] Lesson 07 : Compute Shader 通用计算管线 + 动态纹理生成 (UAV->SRV)");
+        std::puts("  [2] Lesson 02 : 最小渲染管线 (彩色三角形 / [T] 实体-线框 PSO)");
+        std::puts("  [3] Lesson 03 : 纹理贴图与根常量 (修正版 D3D12Ez / [T] UV 平铺)");
+        std::puts("  [4] Lesson 04 : 3D 旋转立方体 ([T] 深度测试开关 / [F] 线框)");
+        std::puts("  [5] Lesson 05 : 双帧异步并行 (FrameResources) + Blinn-Phong 光照");
+        std::puts("  [6] Lesson 06 : 离屏渲染目标 (RTT) + 全屏多滤镜后处理 ([F] 滤镜)");
+        std::puts("  [7] Lesson 07 : Compute Shader 动态纹理生成 ([F] 3 种并行图案)");
+        std::puts("  [8] Lesson 08 : 实例化渲染 (400 立方体/1 Draw) + 自由漫游相机");
         std::puts("----------------------------------------------------------------");
-        std::puts("  快捷键: [1-4] 切换课程 | [R] 热重载 Shader | [Space] 暂停 | [F11] 全屏 | [ESC] 退出");
+        std::puts("  快捷键: [1-8] 切课 | [R] 热重载 | [Space] 暂停 | [T/F] 对比开关 | [F11] 全屏 | [ESC] 退出");
         std::puts("================================================================");
     }
 
