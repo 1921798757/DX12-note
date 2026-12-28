@@ -10,6 +10,7 @@
 #include <Lessons/Lesson04_3DCube.h>
 #include <Lessons/Lesson05_LightingMultiFrame.h>
 #include <Lessons/Lesson06_PostProcessRTT.h>
+#include <Lessons/Lesson07_ComputeShader.h>
 
 #include <algorithm>
 #include <chrono>
@@ -43,6 +44,7 @@ namespace
         case 4:  return std::make_unique<Lesson04_3DCube>();
         case 5:  return std::make_unique<Lesson05_LightingMultiFrame>();
         case 6:  return std::make_unique<Lesson06_PostProcessRTT>();
+        case 7:  return std::make_unique<Lesson07_ComputeShader>();
         default: return nullptr;
         }
     }
@@ -58,6 +60,7 @@ namespace
         std::puts("  [4] Lesson 04 : 3D 旋转立方体 (IB / Root CBV / 深度缓冲 DSV)");
         std::puts("  [5] Lesson 05 : 双帧异步并行 (FrameResources) + 多物体 Blinn-Phong 光照");
         std::puts("  [6] Lesson 06 : 离屏渲染目标 (RTT) + 全屏三角形多滤镜后处理");
+        std::puts("  [7] Lesson 07 : Compute Shader 通用计算管线 + 动态纹理生成 (UAV->SRV)");
         std::puts("----------------------------------------------------------------");
         std::puts("  快捷键: [1-4] 切换课程 | [R] 热重载 Shader | [Space] 暂停 | [F11] 全屏 | [ESC] 退出");
         std::puts("================================================================");

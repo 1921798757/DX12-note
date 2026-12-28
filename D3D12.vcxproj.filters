@@ -48,6 +48,9 @@
     <ClCompile Include="Lessons\Lesson06_PostProcessRTT.cpp">
       <Filter>Lessons</Filter>
     </ClCompile>
+    <ClCompile Include="Lessons\Lesson07_ComputeShader.cpp">
+      <Filter>Lessons</Filter>
+    </ClCompile>
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -93,6 +96,9 @@
     <ClInclude Include="Lessons\Lesson06_PostProcessRTT.h">
       <Filter>Lessons</Filter>
     </ClInclude>
+    <ClInclude Include="Lessons\Lesson07_ComputeShader.h">
+      <Filter>Lessons</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="Shaders\02_Triangle\Triangle.hlsl">
@@ -111,6 +117,12 @@
       <Filter>Shaders</Filter>
     </None>
     <None Include="Shaders\06_PostProcess\Scene3D.hlsl">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="Shaders\07_Compute\ComputePattern.hlsl">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="Shaders\07_Compute\DisplayTexture.hlsl">
       <Filter>Shaders</Filter>
     </None>
     <None Include="LEARN_D3D12.md">

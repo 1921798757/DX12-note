@@ -162,6 +162,7 @@
     <ClCompile Include="Lessons\Lesson04_3DCube.cpp" />
     <ClCompile Include="Lessons\Lesson05_LightingMultiFrame.cpp" />
     <ClCompile Include="Lessons\Lesson06_PostProcessRTT.cpp" />
+    <ClCompile Include="Lessons\Lesson07_ComputeShader.cpp" />
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -179,6 +180,7 @@
     <ClInclude Include="Lessons\Lesson04_3DCube.h" />
     <ClInclude Include="Lessons\Lesson05_LightingMultiFrame.h" />
     <ClInclude Include="Lessons\Lesson06_PostProcessRTT.h" />
+    <ClInclude Include="Lessons\Lesson07_ComputeShader.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="LEARN_D3D12.md" />
@@ -188,6 +190,8 @@
     <None Include="Shaders\05_Lighting\BlinnPhong.hlsl" />
     <None Include="Shaders\06_PostProcess\PostProcess.hlsl" />
     <None Include="Shaders\06_PostProcess\Scene3D.hlsl" />
+    <None Include="Shaders\07_Compute\ComputePattern.hlsl" />
+    <None Include="Shaders\07_Compute\DisplayTexture.hlsl" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
