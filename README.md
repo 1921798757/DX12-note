@@ -3,7 +3,8 @@
 面向已有 **X_Jun `DirectX11-With-Windows-SDK`** 基础的学习者设计的 DirectX 12 源码学习工程。  
 特点：**极简透明底座（不黑盒封装）+ 8 个独立自包含应用场景 + 逐行中文注释 + 运行时 HLSL 热重载 + Git 分课提交**。
 
-> 详细概念对照表、排坑手册与实验建议请阅读 **[LEARN_D3D12.md](LEARN_D3D12.md)**。
+> 详细学习步骤、逐课实操实验与 RenderDoc 抓帧指南请阅读 **[LEARN_D3D12.md](LEARN_D3D12.md)**。  
+> 两年期 **CG × GPU Compute / AI Infra 双轨路线图与 GitHub 建库建议** 请阅读 **[ROADMAP.md](ROADMAP.md)**。
 
 ---
 
@@ -48,7 +49,8 @@
 ├── Lessons/    # 8 个自包含场景，每个文件直接写原生 D3D12 API 并附带中文导读
 ├── Shaders/    # 按课程分目录存放的 HLSL（支持按 R 热重载）
 ├── Assets/     # 示例贴图资源
-├── LEARN_D3D12.md  # 完整中文学习手册（DX11->DX12 对照、RootSig 总结、排坑指南）
+├── LEARN_D3D12.md  # 保姆级逐课实操手册（Core精读顺序、实验、RenderDoc抓帧、排坑指南）
+├── ROADMAP.md      # 两年期 CG × GPU Compute / AI Infra 双轨路线图与 GitHub 建库建议
 └── main.cpp    # 入口与实时切课主循环
 ```
 
